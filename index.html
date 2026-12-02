@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Наряди 2-ї групи</title>
+<style>
+:root{--bg:#eef0e8;--card:#fbfbf7;--ink:#1f2a1f;--mut:#6b7566;--line:#d3d8c8;--acc:#3f5b3a;--acc2:#e4ebd9;--warn:#a5412b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161b15;--card:#1f261e;--ink:#e8ede2;--mut:#98a391;--line:#33402f;--acc:#8fb584;--acc2:#2a3727;--warn:#e08a74;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161b15;--card:#1f261e;--ink:#e8ede2;--mut:#98a391;--line:#33402f;--acc:#8fb584;--acc2:#2a3727;--warn:#e08a74;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:4px 0 12px}
+h2{font-size:17px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:9px 4px}
+button,input,select{font:inherit;color:var(--ink)}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer}
+button.p{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+button.on{background:var(--acc2);border-color:var(--acc);font-weight:600}
+button.x{padding:4px 9px;color:var(--warn)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row>label{min-width:120px;color:var(--mut);font-size:14px}
+.mut{color:var(--mut);font-size:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:13px}
+td.n,th.n{text-align:center}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+textarea{width:100%;min-height:90px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+.msg{color:var(--mut);font-size:14px;min-height:20px;margin-top:6px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;vertical-align:middle}
+.dot.ok{background:#3f9e45}.dot.hosp{background:#d0453a}.dot.free{background:#e0b020}
+.sum{display:flex;gap:14px;flex-wrap:wrap;font-size:16px;margin-bottom:12px}
+.sum span{display:flex;gap:6px;align-items:center}
+.pc{border-bottom:1px solid var(--line);padding:10px 0}
+.pc:last-child{border:0}
+.sb{flex:1;padding:7px 2px;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .h{color:var(--mut);font-size:13px}
+.cal button{position:relative;padding:9px 0}
+.cal button.td{border-color:var(--acc)}
+.cal button.has::after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--acc)}
+.cal i{visibility:hidden}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+</style>
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#3f5b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Наряди 2-ї групи">
+<link rel="apple-touch-icon" href="./icons/app-icon.png">
+
+</head>
+<body>
+<main>
+<h1>Наряди 2-ї групи</h1>
+<div class="tabs">
+<button id="t-plan" class="on" onclick="tab('plan')">Графік</button>
+<button id="t-stat" onclick="tab('stat')">Черга</button>
+<button id="t-ppl" onclick="tab('ppl')">Особовий склад</button>
+</div>
+
+<section id="plan">
+<div class="card">
+<div class="mh"><button onclick="mv(-1)" aria-label="Попередній місяць">‹</button><b id="mt"></b><button onclick="mv(1)" aria-label="Наступний місяць">›</button></div>
+<div class="cal" id="cal"></div>
+</div>
+<div class="card">
+<h2 id="dh"></h2>
+<div class="mut" id="dsum" style="margin-bottom:10px"></div>
+<div class="row"><label for="dnc">Днювальних</label><select id="dnc" onchange="setDn()"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+<div id="slots"></div>
+<div class="btns">
+<button class="p" onclick="auto()">Підібрати автоматично</button>
+<button onclick="clearDay()">Очистити день</button>
+<button onclick="copyText()">Скопіювати графік</button>
+</div>
+<div class="msg" id="msg"></div>
+</div>
+</section>
+
+<section id="stat" hidden>
+<div class="card">
+<h2>Черга на наряд</h2>
+<div class="sum" id="sum1"></div>
+<div class="scroll"><table id="tbl"></table></div>
+<p class="mut">Першим іде той, хто був у наряді найдавніше. Хто зараз не може (шпиталь, звільнення), стоїть внизу, а коли повернеться, одразу буде на початку черги.</p>
+</div>
+</section>
+
+<section id="ppl" hidden>
+<div class="card">
+<h2>Особовий склад</h2>
+<div class="sum" id="sum2"></div>
+<div id="plist"></div>
+<div class="row" style="margin-top:10px"><input id="newn" placeholder="Прізвище"><button class="p" onclick="addP()">Додати</button></div>
+<p class="mut">Якщо видалити людину, її наряди з історії теж зникнуть. Звільнення рахується в добах і саме закінчиться, коли дні вийдуть.</p>
+</div>
+<div class="card">
+<h2>Резервна копія</h2>
+<textarea id="bk" placeholder="Тут з’явиться копія даних або вставте свою"></textarea>
+<div class="btns"><button class="p" onclick="cpy()">Копіювати копію</button><button onclick="pst()">Вставити з буфера</button><button onclick="imp()">Завантажити з поля</button></div>
+<div class="msg" id="bmsg"></div>
+</div>
+</section>
+</main>
+
+<script>
+var KEY="naryady2g_v2";
+var S={v:2,people:[],duties:[],dn:1,ch:{}};
+var MON=["Січень","Лютий","Березень","Квітень","Травень","Червень","Липень","Серпень","Вересень","Жовтень","Листопад","Грудень"];
+var TYPES={ch:"Черговий",dn:"Днювальний"};
+var ST={ok:"В строю",hosp:"Шпиталь",free:"Звільнення"};
+var cur,vy,vm;
+function $(i){return document.getElementById(i)}
+function pad(n){return ("0"+n).slice(-2)}
+function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function today(){return iso(new Date())}
+function addDays(s,n){var d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return iso(d)}
+function diff(a,b){return Math.round((new Date(a+"T12:00:00")-new Date(b+"T12:00:00"))/864e5)}
+function fmt(s){var a=s.split("-");return a[2]+"."+a[1]+"."+a[0]}
+function dayNum(n){var d=new Date();var m=d.getMonth();if(n>d.getDate())m--;return iso(new Date(d.getFullYear(),m,n,12))}
+function load(){
+  try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v==2&&r.people){S=r;S.ch=S.ch||{};norm();return}}catch(e){}
+  var P=[["Фірсов",1],["Ясинський",30],["Жила",30],["Цуркан",30],["Полянский",29,"hosp"],["Бабич",2],["Клименко",1],["Євсєєнко",2],["Аніщенко",27],["Вовна",0,"free",3],["Мельник",0,"free",4],["Дугін",0,"free",4]];
+  S.people=P.map(function(x,i){return{id:i+1,name:x[0],last:x[1]?dayNum(x[1]):"",st:x[2]||"ok",until:x[3]?addDays(today(),x[3]):""}});
+  save();
+}
+function norm(){S.people.forEach(function(p){if(p.st=="free"&&p.until<=today()){p.st="ok";p.until=""}})}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function dot(s){return '<i class="dot '+s+'"></i>'}
+function nm(id){var p=S.people.filter(function(x){return x.id==id})[0];return p?p.name:"?"}
+function avail(p,d){return p.st=="ok"||(p.st=="free"&&p.until<=d)}
+function lastOf(p){var m=p.last||"";S.duties.forEach(function(x){if(x.pid==p.id&&x.date>m)m=x.date});return m}
+function onDay(d,t){return S.duties.filter(function(x){return x.date==d&&(!t||x.type==t)})}
+function tab(t){["plan","stat","ppl"].forEach(function(k){$(k).hidden=k!=t;$("t-"+k).className=k==t?"on":""});render()}
+function mv(n){vm+=n;if(vm<0){vm=11;vy--}if(vm>11){vm=0;vy++}renderCal()}
+function pick(d){cur=d;var a=d.split("-");vy=+a[0];vm=+a[1]-1;$("msg").textContent="";render()}
+function setDn(){S.dn=+$("dnc").value;save();render()}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+function dsum(){
+  var dn=onDay(cur,"dn").map(function(x){return nm(x.pid)}).join(", ")||"—";
+  $("dsum").innerHTML="Черговий: <b>"+esc(S.ch[cur]||"—")+"</b><br>Днювальні: <b>"+dn+"</b>";
+}
+function setCh(v){v=v.trim();if(v)S.ch[cur]=v;else delete S.ch[cur];save();dsum();renderCal()}
+function slotsFor(){var o=[];for(var i=0;i<S.dn;i++)o.push({type:"dn",i:i});return o}
+function setSlot(type,idx,val){
+  var l=onDay(cur,type);
+  if(l[idx])S.duties.splice(S.duties.indexOf(l[idx]),1);
+  if(val)S.duties.push({date:cur,type:type,pid:+val});
+  save();render();
+}
+function renderCal(){
+  $("mt").textContent=MON[vm]+" "+vy;
+  var first=new Date(vy,vm,1),off=(first.getDay()+6)%7,n=new Date(vy,vm+1,0).getDate(),h="";
+  ["Пн","Вт","Ср","Чт","Пт","Сб","Нд"].forEach(function(w){h+='<div class="h">'+w+'</div>'});
+  for(var i=0;i<off;i++)h+='<i></i>';
+  for(var d=1;d<=n;d++){
+    var s=vy+"-"+pad(vm+1)+"-"+pad(d),c=[];
+    if(s==cur)c.push("on");if(s==today())c.push("td");if(onDay(s).length||S.ch[s])c.push("has");
+    h+='<button class="'+c.join(" ")+'" onclick="pick(\''+s+'\')">'+d+'</button>';
+  }
+  $("cal").innerHTML=h;
+}
+function renderSlots(){
+  $("dh").textContent="Наряд на "+fmt(cur);
+  dsum();
+  var h='<div class="row"><label for="chi">Черговий</label><input id="chi" placeholder="Впиши прізвище" value="'+esc(S.ch[cur]||"")+'" oninput="setCh(this.value)"></div>',taken=onDay(cur).map(function(x){return x.pid});
+  slotsFor().forEach(function(s){
+    var c=onDay(cur,s.type)[s.i];
+    h+='<div class="row"><label>'+TYPES[s.type]+(s.type=="dn"&&S.dn>1?" "+(s.i+1):"")+'</label><select onchange="setSlot(\''+s.type+'\','+s.i+',this.value)"><option value="">— не призначено —</option>';
+    S.people.forEach(function(p){
+      var mine=c&&c.pid==p.id;
+      if(!mine&&(taken.indexOf(p.id)>-1||!avail(p,cur)))return;
+      h+='<option value="'+p.id+'"'+(mine?" selected":"")+'>'+p.name+'</option>';
+    });
+    h+='</select></div>';
+  });
+  $("slots").innerHTML=h;
+}
+function stats(){
+  return S.people.map(function(p){
+    var m=S.duties.filter(function(x){return x.pid==p.id}),ch=m.filter(function(x){return x.type=="ch"}).length;
+    return{p:p,ch:ch,dn:m.length-ch,all:m.length,last:lastOf(p)};
+  });
+}
+function auto(){
+  var added=0;
+  slotsFor().forEach(function(s){
+    if(onDay(cur,s.type)[s.i])return;
+    var taken=onDay(cur).map(function(x){return x.pid});
+    var st=stats().filter(function(x){return taken.indexOf(x.p.id)<0&&avail(x.p,cur)});
+    if(!st.length)return;
+    st.sort(function(a,b){
+      if(a.last!=b.last)return a.last<b.last?-1:1;
+      if(a.all!=b.all)return a.all-b.all;
+      return Math.random()-.5;
+    });
+    S.duties.push({date:cur,type:s.type,pid:st[0].p.id});added++;
+  });
+  save();render();
+  $("msg").textContent=added?"Підібрано: "+added:"Немає вільних місць або людей";
+}
+function clearDay(){S.duties=S.duties.filter(function(x){return x.date!=cur});delete S.ch[cur];save();render();$("msg").textContent="День очищено"}
+function summary(){
+  var c={ok:0,hosp:0,free:0};
+  S.people.forEach(function(p){c[p.st]++});
+  var h="";
+  ["ok","hosp","free"].forEach(function(k){h+="<span>"+dot(k)+" "+c[k]+" "+ST[k].toLowerCase()+"</span>"});
+  $("sum1").innerHTML=$("sum2").innerHTML=h+'<span class="mut">Усього: '+S.people.length+"</span>";
+}
+function renderStat(){
+  var st=stats(),t=today();
+  st.sort(function(a,b){
+    var x=avail(a.p,t)?0:1,y=avail(b.p,t)?0:1;
+    if(x!=y)return x-y;
+    if(a.last!=b.last)return a.last<b.last?-1:1;
+    return a.all-b.all;
+  });
+  var h='<tr><th class="n">№</th><th>Прізвище</th><th class="n">Днюв.</th><th>Востаннє</th></tr>',k=0;
+  st.forEach(function(x){
+    var a=avail(x.p,t),note="";
+    if(x.p.st=="hosp")note=" (шпиталь)";
+    if(x.p.st=="free")note=" ("+Math.max(0,diff(x.p.until,t))+" діб)";
+    h+='<tr><td class="n">'+(a?++k:"")+'</td><td>'+dot(x.p.st)+" "+x.p.name+'<span class="mut">'+note+'</span></td><td class="n">'+x.all+'</td><td>'+(x.last?fmt(x.last):"—")+'</td></tr>';
+  });
+  $("tbl").innerHTML=h;
+}
+function renderPpl(){
+  $("plist").innerHTML=S.people.map(function(p){
+    var h='<div class="pc"><div class="row">'+dot(p.st)+'<input value="'+p.name+'" onchange="ren('+p.id+',this.value)"><button class="x" onclick="delP('+p.id+')" aria-label="Видалити">✕</button></div><div class="row">';
+    ["ok","hosp","free"].forEach(function(k){h+='<button class="sb'+(p.st==k?" on":"")+'" onclick="setSt('+p.id+',\''+k+'\')">'+dot(k)+" "+ST[k]+'</button>'});
+    h+='</div>';
+    if(p.st=="free")h+='<div class="row"><label>Діб лишилось</label><input type="number" min="0" value="'+Math.max(0,diff(p.until,today()))+'" onchange="setRem('+p.id+',this.value)"></div>';
+    h+='<div class="row"><label>Востаннє в наряді</label><input type="date" value="'+lastOf(p)+'" onchange="setLast('+p.id+',this.value)"></div></div>';
+    return h;
+  }).join("");
+}
+function P(id){return S.people.filter(function(x){return x.id==id})[0]}
+function ren(id,v){var p=P(id);p.name=v.trim()||p.name;save();render()}
+function setSt(id,k){var p=P(id);p.st=k;p.until=k=="free"?(p.until||addDays(today(),1)):"";save();render()}
+function setRem(id,n){var p=P(id);n=+n;if(n>0){p.until=addDays(today(),n)}else{p.st="ok";p.until=""}save();render()}
+function setLast(id,v){P(id).last=v;save();render()}
+function addP(){
+  var v=$("newn").value.trim();if(!v)return;
+  var id=Math.max.apply(null,S.people.map(function(p){return p.id}).concat([0]))+1;
+  S.people.push({id:id,name:v,last:"",st:"ok",until:""});$("newn").value="";save();render();
+}
+function delP(id){
+  if(!confirm("Видалити "+nm(id)+" і його наряди з історії?"))return;
+  S.people=S.people.filter(function(x){return x.id!=id});
+  S.duties=S.duties.filter(function(x){return x.pid!=id});
+  save();render();
+}
+function copyText(){
+  var ds=[];S.duties.forEach(function(x){if(ds.indexOf(x.date)<0)ds.push(x.date)});for(var k in S.ch)if(ds.indexOf(k)<0)ds.push(k);ds.sort();
+  var t=ds.map(function(d){
+    return fmt(d)+"\nЧерговий: "+(S.ch[d]||"—")+"\nДнювальні: "+(onDay(d,"dn").map(function(x){return nm(x.pid)}).join(", ")||"—");
+  }).join("\n\n");
+  try{navigator.clipboard.writeText(t).then(function(){$("msg").textContent="Скопійовано"},function(){$("bk").value=t;tab("ppl")})}
+  catch(e){$("bk").value=t;tab("ppl")}
+}
+function cpy(){
+  var t=JSON.stringify(S);$("bk").value=t;
+  var m="Виділи текст у полі й скопіюй вручну.";
+  try{navigator.clipboard.writeText(t).then(function(){$("bmsg").textContent="Скопійовано. Тепер встав у блокнот."},function(){$("bk").select();$("bmsg").textContent=m})}
+  catch(e){$("bk").select();$("bmsg").textContent=m}
+}
+function pst(){
+  var m="Встав копію в поле вище й натисни «Завантажити з поля».";
+  try{navigator.clipboard.readText().then(function(t){$("bk").value=t;imp()},function(){$("bmsg").textContent=m})}
+  catch(e){$("bmsg").textContent=m}
+}
+function imp(){try{var o=JSON.parse($("bk").value);if(o.people&&o.duties){o.v=2;o.ch=o.ch||{};S=o;norm();save();render();$("bmsg").textContent="Завантажено"}}catch(e){alert("Не вдалося прочитати копію")}}
+function render(){$("dnc").value=S.dn;summary();renderCal();renderSlots();renderStat();renderPpl()}
+load();
+cur=today();vy=+cur.slice(0,4);vm=+cur.slice(5,7)-1;
+render();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function (err) {
+      console.warn("Не вдалося зареєструвати офлайн-режим:", err);
+    });
+  });
+}
+</script>
+
+</body>
+</html>
