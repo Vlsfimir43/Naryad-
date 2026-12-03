@@ -116,7 +116,7 @@ textarea{width:100%;min-height:90px;background:var(--bg);color:var(--ink);border
 
 <script>
 var KEY="naryady2g_v2";
-var S={v:2,people:[],duties:[],dn:1,ch:{}};
+var S={v:2,people:[],duties:[],dn:2,dnd:{},ch:{}};
 var MON=["Січень","Лютий","Березень","Квітень","Травень","Червень","Липень","Серпень","Вересень","Жовтень","Листопад","Грудень"];
 var TYPES={ch:"Черговий",dn:"Днювальний"};
 var ST={ok:"В строю",hosp:"Шпиталь",free:"Звільнення"};
@@ -130,7 +130,7 @@ function diff(a,b){return Math.round((new Date(a+"T12:00:00")-new Date(b+"T12:00
 function fmt(s){var a=s.split("-");return a[2]+"."+a[1]+"."+a[0]}
 function dayNum(n){var d=new Date();var m=d.getMonth();if(n>d.getDate())m--;return iso(new Date(d.getFullYear(),m,n,12))}
 function load(){
-  try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v==2&&r.people){S=r;S.ch=S.ch||{};norm();return}}catch(e){}
+  try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v==2&&r.people){S=r;S.ch=S.ch||{};S.dnd=S.dnd||{};norm();return}}catch(e){}
   var P=[["Фірсов",1],["Ясинський",30],["Жила",30],["Цуркан",30],["Полянский",29,"hosp"],["Бабич",2],["Клименко",1],["Євсєєнко",2],["Аніщенко",27],["Вовна",0,"free",3],["Мельник",0,"free",4],["Дугін",0,"free",4]];
   S.people=P.map(function(x,i){return{id:i+1,name:x[0],last:x[1]?dayNum(x[1]):"",st:x[2]||"ok",until:x[3]?addDays(today(),x[3]):""}});
   save();
@@ -145,14 +145,21 @@ function onDay(d,t){return S.duties.filter(function(x){return x.date==d&&(!t||x.
 function tab(t){["plan","stat","ppl"].forEach(function(k){$(k).hidden=k!=t;$("t-"+k).className=k==t?"on":""});render()}
 function mv(n){vm+=n;if(vm<0){vm=11;vy--}if(vm>11){vm=0;vy++}renderCal()}
 function pick(d){cur=d;var a=d.split("-");vy=+a[0];vm=+a[1]-1;$("msg").textContent="";render()}
-function setDn(){S.dn=+$("dnc").value;save();render()}
+function dnFor(d){return S.dnd[d]||S.dn}
+function setDn(){
+  var n=+$("dnc").value;
+  if(n==S.dn)delete S.dnd[cur];else S.dnd[cur]=n;
+  var l=onDay(cur,"dn");
+  for(var i=l.length-1;i>=n;i--)S.duties.splice(S.duties.indexOf(l[i]),1);
+  save();render();
+}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
 function dsum(){
   var dn=onDay(cur,"dn").map(function(x){return nm(x.pid)}).join(", ")||"—";
   $("dsum").innerHTML="Черговий: <b>"+esc(S.ch[cur]||"—")+"</b><br>Днювальні: <b>"+dn+"</b>";
 }
 function setCh(v){v=v.trim();if(v)S.ch[cur]=v;else delete S.ch[cur];save();dsum();renderCal()}
-function slotsFor(){var o=[];for(var i=0;i<S.dn;i++)o.push({type:"dn",i:i});return o}
+function slotsFor(){var o=[];var n=dnFor(cur);for(var i=0;i<n;i++)o.push({type:"dn",i:i});return o}
 function setSlot(type,idx,val){
   var l=onDay(cur,type);
   if(l[idx])S.duties.splice(S.duties.indexOf(l[idx]),1);
@@ -177,7 +184,7 @@ function renderSlots(){
   var h='<div class="row"><label for="chi">Черговий</label><input id="chi" placeholder="Впиши прізвище" value="'+esc(S.ch[cur]||"")+'" oninput="setCh(this.value)"></div>',taken=onDay(cur).map(function(x){return x.pid});
   slotsFor().forEach(function(s){
     var c=onDay(cur,s.type)[s.i];
-    h+='<div class="row"><label>'+TYPES[s.type]+(s.type=="dn"&&S.dn>1?" "+(s.i+1):"")+'</label><select onchange="setSlot(\''+s.type+'\','+s.i+',this.value)"><option value="">— не призначено —</option>';
+    h+='<div class="row"><label>'+TYPES[s.type]+(s.type=="dn"&&dnFor(cur)>1?" "+(s.i+1):"")+'</label><select onchange="setSlot(\''+s.type+'\','+s.i+',this.value)"><option value="">— не призначено —</option>';
     S.people.forEach(function(p){
       var mine=c&&c.pid==p.id;
       if(!mine&&(taken.indexOf(p.id)>-1||!avail(p,cur)))return;
@@ -210,7 +217,7 @@ function auto(){
   save();render();
   $("msg").textContent=added?"Підібрано: "+added:"Немає вільних місць або людей";
 }
-function clearDay(){S.duties=S.duties.filter(function(x){return x.date!=cur});delete S.ch[cur];save();render();$("msg").textContent="День очищено"}
+function clearDay(){S.duties=S.duties.filter(function(x){return x.date!=cur});delete S.ch[cur];delete S.dnd[cur];save();render();$("msg").textContent="День очищено"}
 function summary(){
   var c={ok:0,hosp:0,free:0};
   S.people.forEach(function(p){c[p.st]++});
@@ -280,8 +287,8 @@ function pst(){
   try{navigator.clipboard.readText().then(function(t){$("bk").value=t;imp()},function(){$("bmsg").textContent=m})}
   catch(e){$("bmsg").textContent=m}
 }
-function imp(){try{var o=JSON.parse($("bk").value);if(o.people&&o.duties){o.v=2;o.ch=o.ch||{};S=o;norm();save();render();$("bmsg").textContent="Завантажено"}}catch(e){alert("Не вдалося прочитати копію")}}
-function render(){$("dnc").value=S.dn;summary();renderCal();renderSlots();renderStat();renderPpl()}
+function imp(){try{var o=JSON.parse($("bk").value);if(o.people&&o.duties){o.v=2;o.ch=o.ch||{};o.dnd=o.dnd||{};S=o;norm();save();render();$("bmsg").textContent="Завантажено"}}catch(e){alert("Не вдалося прочитати копію")}}
+function render(){$("dnc").value=dnFor(cur);summary();renderCal();renderSlots();renderStat();renderPpl()}
 load();
 cur=today();vy=+cur.slice(0,4);vm=+cur.slice(5,7)-1;
 render();
