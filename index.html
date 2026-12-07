@@ -93,7 +93,7 @@ textarea{width:100%;min-height:90px;background:var(--bg);color:var(--ink);border
 <h2>Черга на наряд</h2>
 <div class="sum" id="sum1"></div>
 <div class="scroll"><table id="tbl"></table></div>
-<p class="mut">Першим іде той, хто був у наряді найдавніше. Хто зараз не може (шпиталь, звільнення), стоїть внизу, а коли повернеться, одразу буде на початку черги.</p>
+<p class="mut">Першим іде той, хто був у наряді найдавніше. «Бажання» на чергу не впливають. Якщо когось замінили, йому наряд іде в чергу, але нараховується борг, а той, хто замінив, лишається на своєму місці. Коли доходить його черга, борг відпрацьовується: обом +1 до нарядів, а він іде вниз. Хто зараз не може (шпиталь, звільнення), стоїть внизу.</p>
 </div>
 </section>
 
@@ -135,12 +135,48 @@ function load(){
   S.people=P.map(function(x,i){return{id:i+1,name:x[0],last:x[1]?dayNum(x[1]):"",st:x[2]||"ok",until:x[3]?addDays(today(),x[3]):""}});
   save();
 }
-function norm(){S.people.forEach(function(p){if(p.st=="free"&&p.until<=today()){p.st="ok";p.until=""}})}
+function norm(){S.people.forEach(function(p){if(p.st=="free"&&p.until<=today()){p.st="ok";p.until=""}});var seen={};S.duties.forEach(function(x){if(x.s===undefined){seen[x.date]=seen[x.date]||0;x.s=seen[x.date]++}})}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function dot(s){return '<i class="dot '+s+'"></i>'}
 function nm(id){var p=S.people.filter(function(x){return x.id==id})[0];return p?p.name:"?"}
 function avail(p,d){return p.st=="ok"||(p.st=="free"&&p.until<=d)}
-function lastOf(p){var m=p.last||"";S.duties.forEach(function(x){if(x.pid==p.id&&x.date>m)m=x.date});return m}
+// наряди, що рахуються в чергу: звичайний (за тим, хто стоїть), заміна і борг (за тим, кого замінили / за кого стоять)
+function qd(){var a=[];S.duties.forEach(function(x){var k=x.k||"n";if(k=="n")a.push({date:x.date,pid:x.pid});else if((k=="z"||k=="r")&&x.f)a.push({date:x.date,pid:x.f})});return a}
+function lastOf(p){var m=p.last||"";qd().forEach(function(x){if(x.pid==p.id&&x.date>m)m=x.date});return m}
+function sd(d,i){return S.duties.filter(function(x){return x.date==d&&x.s===i})[0]}
+function tag(x){return x.k=="v"?" (бажання)":x.k=="z"?" (замість "+(x.f?nm(x.f):"?")+")":x.k=="r"?" (борг, замість "+(x.f?nm(x.f):"?")+")":""}
+// облік нарядів, боргів і замін
+function ledger(){
+  var cnt={},open=[],L=S.duties.filter(function(x){return x.k=="z"||x.k=="r"}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  function inc(id){cnt[id]=(cnt[id]||0)+1}
+  S.duties.forEach(function(x){if(!x.k||x.k=="n")inc(x.pid)});
+  L.forEach(function(x){
+    if(!x.f)return;
+    if(x.k=="z"){open.push({s:x.pid,a:x.f});return}
+    var i=-1;open.forEach(function(o,j){if(i<0&&o.s==x.f&&o.a==x.pid)i=j});
+    inc(x.pid);
+    if(i>-1){open.splice(i,1);inc(x.f)}
+  });
+  return{cnt:cnt,open:open};
+}
+function kindRow(c,i){
+  var k=c.k||"n",h='<div class="row"><label></label><select onchange="setKind('+i+',this.value)">';
+  [["n","Звичайний (по черзі)"],["v","По бажанню"],["z","Заміна за іншого"],["r","Борг (відробка)"]].forEach(function(o){h+='<option value="'+o[0]+'"'+(k==o[0]?" selected":"")+'>'+o[1]+'</option>'});
+  h+='</select></div>';
+  if(k=="z"||k=="r"){
+    h+='<div class="row"><label></label><select onchange="setFor('+i+',this.value)"><option value="">'+(k=="z"?"— кого замінив —":"— за кого відробляє —")+'</option>';
+    S.people.forEach(function(p){if(p.id!=c.pid)h+='<option value="'+p.id+'"'+(c.f==p.id?" selected":"")+'>'+p.name+'</option>'});
+    h+='</select></div>';
+  }
+  return h;
+}
+function setKind(i,k){
+  var o=sd(cur,i);if(!o)return;
+  o.k=k;if(k!="z"&&k!="r")delete o.f;
+  if(k=="r"&&!o.f){var l=ledger().open.filter(function(x){return x.a==o.pid});if(l.length)o.f=l[0].s}
+  save();render();
+}
+function setFor(i,v){var o=sd(cur,i);if(o){o.f=+v||0;save();render()}}
 function onDay(d,t){return S.duties.filter(function(x){return x.date==d&&(!t||x.type==t)})}
 function tab(t){["plan","stat","ppl"].forEach(function(k){$(k).hidden=k!=t;$("t-"+k).className=k==t?"on":""});render()}
 function mv(n){vm+=n;if(vm<0){vm=11;vy--}if(vm>11){vm=0;vy++}renderCal()}
@@ -149,21 +185,20 @@ function dnFor(d){return S.dnd[d]||S.dn}
 function setDn(){
   var n=+$("dnc").value;
   if(n==S.dn)delete S.dnd[cur];else S.dnd[cur]=n;
-  var l=onDay(cur,"dn");
-  for(var i=l.length-1;i>=n;i--)S.duties.splice(S.duties.indexOf(l[i]),1);
+  S.duties=S.duties.filter(function(x){return !(x.date==cur&&x.type=="dn"&&x.s>=n)});
   save();render();
 }
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
 function dsum(){
-  var dn=onDay(cur,"dn").map(function(x){return nm(x.pid)}).join(", ")||"—";
+  var dn=onDay(cur,"dn").map(function(x){return esc(nm(x.pid)+tag(x))}).join(", ")||"—";
   $("dsum").innerHTML="Черговий: <b>"+esc(S.ch[cur]||"—")+"</b><br>Днювальні: <b>"+dn+"</b>";
 }
 function setCh(v){v=v.trim();if(v)S.ch[cur]=v;else delete S.ch[cur];save();dsum();renderCal()}
 function slotsFor(){var o=[];var n=dnFor(cur);for(var i=0;i<n;i++)o.push({type:"dn",i:i});return o}
 function setSlot(type,idx,val){
-  var l=onDay(cur,type);
-  if(l[idx])S.duties.splice(S.duties.indexOf(l[idx]),1);
-  if(val)S.duties.push({date:cur,type:type,pid:+val});
+  var o=sd(cur,idx);
+  if(o)S.duties.splice(S.duties.indexOf(o),1);
+  if(val)S.duties.push({date:cur,type:type,pid:+val,s:idx,k:"n"});
   save();render();
 }
 function renderCal(){
@@ -183,7 +218,7 @@ function renderSlots(){
   dsum();
   var h='<div class="row"><label for="chi">Черговий</label><input id="chi" placeholder="Впиши прізвище" value="'+esc(S.ch[cur]||"")+'" oninput="setCh(this.value)"></div>',taken=onDay(cur).map(function(x){return x.pid});
   slotsFor().forEach(function(s){
-    var c=onDay(cur,s.type)[s.i];
+    var c=sd(cur,s.i);
     h+='<div class="row"><label>'+TYPES[s.type]+(s.type=="dn"&&dnFor(cur)>1?" "+(s.i+1):"")+'</label><select onchange="setSlot(\''+s.type+'\','+s.i+',this.value)"><option value="">— не призначено —</option>';
     S.people.forEach(function(p){
       var mine=c&&c.pid==p.id;
@@ -191,31 +226,37 @@ function renderSlots(){
       h+='<option value="'+p.id+'"'+(mine?" selected":"")+'>'+p.name+'</option>';
     });
     h+='</select></div>';
+    if(c)h+=kindRow(c,s.i);
   });
   $("slots").innerHTML=h;
 }
 function stats(){
+  var L=ledger();
   return S.people.map(function(p){
-    var m=S.duties.filter(function(x){return x.pid==p.id}),ch=m.filter(function(x){return x.type=="ch"}).length;
-    return{p:p,ch:ch,dn:m.length-ch,all:m.length,last:lastOf(p)};
+    var v=S.duties.filter(function(x){return x.pid==p.id&&x.k=="v"}).length;
+    return{p:p,all:L.cnt[p.id]||0,v:v,debt:L.open.filter(function(o){return o.a==p.id}),repl:L.open.filter(function(o){return o.s==p.id}),last:lastOf(p)};
   });
 }
 function auto(){
-  var added=0;
+  var added=0,need=0;
   slotsFor().forEach(function(s){
-    if(onDay(cur,s.type)[s.i])return;
-    var taken=onDay(cur).map(function(x){return x.pid});
-    var st=stats().filter(function(x){return taken.indexOf(x.p.id)<0&&avail(x.p,cur)});
-    if(!st.length)return;
-    st.sort(function(a,b){
+    if(sd(cur,s.i))return;
+    need++;
+    var day=onDay(cur),taken=day.map(function(x){return x.pid}).concat(day.filter(function(x){return x.k=="r"&&x.f}).map(function(x){return x.f}));
+    var c=stats().filter(function(x){return taken.indexOf(x.p.id)<0&&avail(x.p,cur)});
+    if(!c.length)return;
+    c.sort(function(a,b){
       if(a.last!=b.last)return a.last<b.last?-1:1;
       if(a.all!=b.all)return a.all-b.all;
       return Math.random()-.5;
     });
-    S.duties.push({date:cur,type:s.type,pid:st[0].p.id});added++;
+    var t=c[0],o=t.repl[0],d=o&&c.filter(function(x){return x.p.id==o.a})[0];
+    if(d)S.duties.push({date:cur,type:s.type,pid:o.a,s:s.i,k:"r",f:t.p.id});
+    else S.duties.push({date:cur,type:s.type,pid:t.p.id,s:s.i,k:"n"});
+    added++;
   });
   save();render();
-  $("msg").textContent=added?"Підібрано: "+added:"Немає вільних місць або людей";
+  $("msg").textContent=!need?"Усі місця вже заповнені":(added?"Підібрано: "+added:"Немає вільних місць або людей");
 }
 function clearDay(){S.duties=S.duties.filter(function(x){return x.date!=cur});delete S.ch[cur];delete S.dnd[cur];save();render();$("msg").textContent="День очищено"}
 function summary(){
@@ -233,12 +274,14 @@ function renderStat(){
     if(a.last!=b.last)return a.last<b.last?-1:1;
     return a.all-b.all;
   });
-  var h='<tr><th class="n">№</th><th>Прізвище</th><th class="n">Днюв.</th><th>Востаннє</th></tr>',k=0;
+  var h='<tr><th class="n">№</th><th>Прізвище</th><th class="n">Нарядів</th><th class="n">Борг</th><th class="n">Заміни</th><th class="n">Бажан.</th><th>Востаннє</th></tr>',k=0;
   st.forEach(function(x){
     var a=avail(x.p,t),note="";
     if(x.p.st=="hosp")note=" (шпиталь)";
     if(x.p.st=="free")note=" ("+Math.max(0,diff(x.p.until,t))+" діб)";
-    h+='<tr><td class="n">'+(a?++k:"")+'</td><td>'+dot(x.p.st)+" "+x.p.name+'<span class="mut">'+note+'</span></td><td class="n">'+x.all+'</td><td>'+(x.last?fmt(x.last):"—")+'</td></tr>';
+    x.debt.forEach(function(o){note+=" (борг: "+esc(nm(o.s))+")"});
+    x.repl.forEach(function(o){note+=" (за "+esc(nm(o.a))+")"});
+    h+='<tr><td class="n">'+(a?++k:"")+'</td><td>'+dot(x.p.st)+" "+x.p.name+'<span class="mut">'+note+'</span></td><td class="n">'+x.all+'</td><td class="n">'+(x.debt.length||"—")+'</td><td class="n">'+(x.repl.length||"—")+'</td><td class="n">'+(x.v||"—")+'</td><td>'+(x.last?fmt(x.last):"—")+'</td></tr>';
   });
   $("tbl").innerHTML=h;
 }
@@ -265,13 +308,13 @@ function addP(){
 function delP(id){
   if(!confirm("Видалити "+nm(id)+" і його наряди з історії?"))return;
   S.people=S.people.filter(function(x){return x.id!=id});
-  S.duties=S.duties.filter(function(x){return x.pid!=id});
+  S.duties=S.duties.filter(function(x){return x.pid!=id});S.duties.forEach(function(x){if(x.f==id)x.f=0});
   save();render();
 }
 function copyText(){
   var ds=[];S.duties.forEach(function(x){if(ds.indexOf(x.date)<0)ds.push(x.date)});for(var k in S.ch)if(ds.indexOf(k)<0)ds.push(k);ds.sort();
   var t=ds.map(function(d){
-    return fmt(d)+"\nЧерговий: "+(S.ch[d]||"—")+"\nДнювальні: "+(onDay(d,"dn").map(function(x){return nm(x.pid)}).join(", ")||"—");
+    return fmt(d)+"\nЧерговий: "+(S.ch[d]||"—")+"\nДнювальні: "+(onDay(d,"dn").map(function(x){return nm(x.pid)+tag(x)}).join(", ")||"—");
   }).join("\n\n");
   try{navigator.clipboard.writeText(t).then(function(){$("msg").textContent="Скопійовано"},function(){$("bk").value=t;tab("ppl")})}
   catch(e){$("bk").value=t;tab("ppl")}
