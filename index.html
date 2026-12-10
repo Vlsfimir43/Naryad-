@@ -131,8 +131,7 @@ function fmt(s){var a=s.split("-");return a[2]+"."+a[1]+"."+a[0]}
 function dayNum(n){var d=new Date();var m=d.getMonth();if(n>d.getDate())m--;return iso(new Date(d.getFullYear(),m,n,12))}
 function load(){
   try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.v==2&&r.people){S=r;S.ch=S.ch||{};S.dnd=S.dnd||{};norm();return}}catch(e){}
-  var P=[["Фірсов",1],["Ясинський",30],["Жила",30],["Цуркан",30],["Полянский",29,"hosp"],["Бабич",2],["Клименко",1],["Євсєєнко",2],["Аніщенко",27],["Вовна",0,"free",3],["Мельник",0,"free",4],["Дугін",0,"free",4]];
-  S.people=P.map(function(x,i){return{id:i+1,name:x[0],last:x[1]?dayNum(x[1]):"",st:x[2]||"ok",until:x[3]?addDays(today(),x[3]):""}});
+  S.people=[];
   save();
 }
 function norm(){S.people.forEach(function(p){if(p.st=="free"&&p.until<=today()){p.st="ok";p.until=""}});var seen={};S.duties.forEach(function(x){if(x.s===undefined){seen[x.date]=seen[x.date]||0;x.s=seen[x.date]++}})}
@@ -286,6 +285,7 @@ function renderStat(){
   $("tbl").innerHTML=h;
 }
 function renderPpl(){
+  if(!S.people.length){$("plist").innerHTML='<p class="mut">Список порожній. Додай людей нижче.</p>';return}
   $("plist").innerHTML=S.people.map(function(p){
     var h='<div class="pc"><div class="row">'+dot(p.st)+'<input value="'+p.name+'" onchange="ren('+p.id+',this.value)"><button class="x" onclick="delP('+p.id+')" aria-label="Видалити">✕</button></div><div class="row">';
     ["ok","hosp","free"].forEach(function(k){h+='<button class="sb'+(p.st==k?" on":"")+'" onclick="setSt('+p.id+',\''+k+'\')">'+dot(k)+" "+ST[k]+'</button>'});
